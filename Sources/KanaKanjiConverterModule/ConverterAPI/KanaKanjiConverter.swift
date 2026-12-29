@@ -954,7 +954,14 @@ public final class KanaKanjiConverter {
     ///   重複のない変換候補。
     /// - Note:
     ///   現在の実装は非常に複雑な方法で候補の順序を決定している。
-    private func processResult(inputData: ComposingText, result: (result: LatticeNode, lattice: Lattice), options: ConvertRequestOptions) -> ConversionResult {
+    private func processResult(inputData: ComposingText, result: (result: LatticeNode, lattice: Lattice), options: ConvertRequestOptions, mainResultsLimit: Int?, includeFirstClauseResults: Bool) -> ConversionResult {
+        func limited(_ candidates: consuming [Candidate]) -> [Candidate] {
+            if let limit = mainResultsLimit, limit < candidates.count {
+                candidates.removeSubrange(max(0, limit)...)
+            }
+            return candidates
+        }
+
         self.updateCurrentSessionState {
             $0.previousInputData = inputData
             $0.lattice = result.lattice
@@ -971,7 +978,7 @@ public final class KanaKanjiConverter {
                 self.getUniqueCandidate(self.getAdditionalCandidate(inputData, options: options)),
                 matchingPrefix: prefixText
             )
-            return ConversionResult(mainResults: candidates, predictionResults: [], englishPredictionResults: [], firstClauseResults: candidates)   // アーリーリターン
+            return ConversionResult(mainResults: limited(candidates), predictionResults: [], englishPredictionResults: [], firstClauseResults: includeFirstClauseResults ? candidates : [])   // アーリーリターン
         }
 
         // 予測変換用のベスト候補
@@ -1018,9 +1025,9 @@ public final class KanaKanjiConverter {
                 matchingPrefix: prefixText
             )
             if options.zenzaiMode.enabled {
-                return ConversionResult(mainResults: consume merged, predictionResults: [], englishPredictionResults: [], firstClauseResults: [])
+                return ConversionResult(mainResults: limited(consume merged), predictionResults: [], englishPredictionResults: [], firstClauseResults: [])
             } else {
-                return ConversionResult(mainResults: (consume merged).sorted(by: {$0.value > $1.value}), predictionResults: [], englishPredictionResults: [], firstClauseResults: [])
+                return ConversionResult(mainResults: limited((consume merged).sorted(by: {$0.value > $1.value})), predictionResults: [], englishPredictionResults: [], firstClauseResults: [])
             }
         }
         // モデル重みを統合
@@ -1123,13 +1130,13 @@ public final class KanaKanjiConverter {
             matchingPrefix: prefixText
         )
 
-        var firstClauseResults = uniqueFirstClauseCandidates.min(count: 5) {
+        var firstClauseResults: [Candidate] = includeFirstClauseResults ? uniqueFirstClauseCandidates.min(count: 5) {
             if $0.rubyCount == $1.rubyCount {
                 $0.value > $1.value
             } else {
                 $0.rubyCount > $1.rubyCount
             }
-        }
+        } : []
         // 重複のない変換候補を作成するための集合
         var seenCandidate: Set<String> = fullCandidates.mapSet {$0.text}
         // 文節のみ変換するパターン（上位5件）
@@ -1200,7 +1207,7 @@ public final class KanaKanjiConverter {
         result.append(contentsOf: consume firstClauseCandidates)
         result.append(contentsOf: consume wordCandidates)
 
-        result = self.candidates(consume result, matchingPrefix: prefixText)
+        result = limited(self.candidates(consume result, matchingPrefix: prefixText))
         predictionResults = self.candidates(consume predictionResults, matchingPrefix: prefixText)
 
         result.mutatingForEach { item in
@@ -1328,6 +1335,10 @@ public final class KanaKanjiConverter {
     ///   - options: リクエストにかかるパラメータ。
     /// - Returns: `ConversionResult`
     public func requestCandidates(_ inputData: ComposingText, options: ConvertRequestOptions) -> ConversionResult {
+        self.requestCandidates(inputData, options: options, mainResultsLimit: nil, includeFirstClauseResults: true)
+    }
+
+    public func requestCandidates(_ inputData: ComposingText, options: ConvertRequestOptions, mainResultsLimit: Int?, includeFirstClauseResults: Bool) -> ConversionResult {
         debug("requestCandidates 入力は", inputData)
         // 変換対象が無の場合
         if inputData.convertTarget.isEmpty {
@@ -1342,7 +1353,7 @@ public final class KanaKanjiConverter {
         guard let result = self.convertToLattice(inputData, N_best: options.N_best, zenzaiMode: options.zenzaiMode, needTypoCorrection: needTypoCorrection) else {
             return ConversionResult(mainResults: [], predictionResults: [], englishPredictionResults: [], firstClauseResults: [])
         }
-        return self.processResult(inputData: inputData, result: result, options: options)
+        return self.processResult(inputData: inputData, result: result, options: options, mainResultsLimit: mainResultsLimit, includeFirstClauseResults: includeFirstClauseResults)
     }
 
     private func isClassicTypoCorrectionEnabled(_ options: ConvertRequestOptions) -> Bool {

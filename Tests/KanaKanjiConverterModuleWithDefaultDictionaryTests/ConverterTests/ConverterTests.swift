@@ -39,6 +39,30 @@ final class ConverterTests: XCTestCase {
         )
     }
 
+    func testLimitedResults() {
+        let converter = KanaKanjiConverter.withDefaultDictionary()
+        for exact in [false, true] {
+            var options = self.requestOptions()
+            if exact { options.requestQuery = .完全一致 }
+            var input = ComposingText()
+            input.insertAtCursorPosition("こうせい", inputStyle: .direct)
+            let full = converter.requestCandidates(input, options: options)
+            XCTAssertGreaterThan(full.mainResults.count, 2)
+            if !exact { XCTAssertFalse(full.firstClauseResults.isEmpty) }
+            for limit in [nil, -1, 0, 2, 1000] as [Int?] {
+                for include in [true, false] {
+                    let result = converter.requestCandidates(input, options: options, mainResultsLimit: limit, includeFirstClauseResults: include)
+                    XCTAssertEqual(result.mainResults, Array(full.mainResults.prefix(max(0, limit ?? full.mainResults.count))))
+                    XCTAssertEqual(result.firstClauseResults, include ? full.firstClauseResults : [])
+                    XCTAssertEqual(result.predictionResults, full.predictionResults)
+                    XCTAssertEqual(result.englishPredictionResults, full.englishPredictionResults)
+                }
+            }
+            XCTAssertEqual(converter.requestCandidates(input, options: options).mainResults, full.mainResults)
+            converter.stopComposition()
+        }
+    }
+
     func testFullConversion() async throws {
         do {
             let converter = KanaKanjiConverter.withDefaultDictionary()
