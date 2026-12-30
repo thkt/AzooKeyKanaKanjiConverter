@@ -140,24 +140,6 @@ if checkObjcAvailability() {
 #endif
 
 let zenzTraits: Set<String> = ["Zenzai", "ZenzaiCPU"]
-var neuralDependencies: [Target.Dependency] = ["CZenzBackend"]
-#if os(macOS)
-let frameworkPlatforms: [Platform] = [.macOS, .iOS, .tvOS, .visionOS]
-if ProcessInfo.processInfo.environment["AZK_LOCAL_ZENZ_FRAMEWORK"] == "1" {
-    targets.append(.binaryTarget(
-        name: "ZenzBackend",
-        path: "Native/ZenzBackend/Artifacts/ZenzBackend.xcframework"
-    ))
-} else {
-    targets.append(.binaryTarget(
-        name: "ZenzBackend",
-        url: "https://github.com/azooKey/AzooKeyKanaKanjiConverter/releases/download/zenz-backend-v4/ZenzBackend.xcframework.zip",
-        checksum: "cb0b60fa6dd2ea8f8284dee3ece874a518691fe4adcb18af94f488e891a1d26a"
-    ))
-}
-swiftSettings.append(.define("AZKZenzFramework", .when(platforms: frameworkPlatforms)))
-neuralDependencies.append(.target(name: "ZenzBackend", condition: .when(platforms: frameworkPlatforms, traits: zenzTraits)))
-#endif
 #if os(Linux) || os(Windows)
 targets.append(.systemLibrary(name: "llama.cpp"))
 targets.append(.target(
@@ -167,7 +149,10 @@ targets.append(.target(
     linkerSettings: [.linkedLibrary("llama", .when(platforms: [.linux, .windows], traits: zenzTraits))]
 ))
 #else
-targets.append(.target(name: "CZenzBackend"))
+targets.append(.target(
+    name: "CZenzBackend",
+    cSettings: [.define("AZK_EXTERNAL_BACKEND", .when(platforms: [.macOS, .iOS, .tvOS, .visionOS], traits: zenzTraits))]
+))
 #endif
 targets.append(
     .target(
@@ -176,7 +161,8 @@ targets.append(
             "SwiftUtils",
             .target(name: "EfficientNGram"),
             .product(name: "Collections", package: "swift-collections"),
-        ] + neuralDependencies,
+            "CZenzBackend",
+        ],
         swiftSettings: swiftSettings
     )
 )
@@ -185,6 +171,7 @@ let package = Package(
     name: "AzooKeyKanaKanjiConverter",
     platforms: [.iOS(.v17), .macOS(.v13)],
     products: [
+        .library(name: "CZenzBackend", targets: ["CZenzBackend"]),
         // Products define the executables and libraries a package produces, and make them visible to other packages.
         .library(
             name: "SwiftUtils",

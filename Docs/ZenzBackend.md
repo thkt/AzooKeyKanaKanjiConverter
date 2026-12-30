@@ -1,5 +1,9 @@
 # Zenz の推論バックエンド
 
+この専用ブランチは Apple 向けのバイナリを取得しません。Zenzai または ZenzaiCPU を有効にし、ホストが同一リビジョンの CZenzBackend を使って初回の変換前に azk_register_neural_backend_v1 を呼びます。登録する表は不変でプロセス終了まで有効とし、revision と state 系以外の関数をすべて指定します。登録はスレッドセーフで、同じポインタを再登録できます。別の表や不完全な表は false を返します。未登録の CLI などでは辞書変換のみ利用できます。以下は上流版の手順です。
+
+単体確認は clang -std=c11 -DAZK_EXTERNAL_BACKEND -I Sources/CZenzBackend/include Sources/CZenzBackend/backend.c Tests/ExternalBackend/main.c -o .build/backend-test && .build/backend-test で実行します。
+
 > `ZenzBackend.xcframework` は AZKKC 専用のプライベートフレームワークです。単体利用や外部からの直接リンクはサポート対象外です。
 > リリース間の C API・ABI 互換性は保証しません。AZKKC が指定する対応バイナリを使用してください。
 

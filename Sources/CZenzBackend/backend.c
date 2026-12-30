@@ -1,6 +1,24 @@
 #include "AZKNeuralBackend.h"
 
-#if !defined(AZK_ZENZ_BACKEND_ENABLED)
+#if defined(AZK_EXTERNAL_BACKEND)
+#include <stdatomic.h>
+
+static _Atomic(const azk_neural_api_v1 *) external_api;
+
+bool azk_register_neural_backend_v1(const azk_neural_api_v1 *api) {
+    if (!api || api->size != sizeof(*api) ||
+        !api->load_model || !api->free_model || !api->vocab_size || !api->bos || !api->eos ||
+        !api->tokenize || !api->token_piece || !api->create_context || !api->free_context ||
+        !api->decode || !api->logits || !api->remove_sequence || !api->copy_sequence ||
+        !api->sequence_position) return false;
+    const azk_neural_api_v1 *expected = NULL;
+    return atomic_compare_exchange_strong(&external_api, &expected, api) || expected == api;
+}
+
+const azk_neural_api_v1 *azk_linked_neural_backend_v1(void) {
+    return atomic_load(&external_api);
+}
+#elif !defined(AZK_ZENZ_BACKEND_ENABLED)
 
 const azk_neural_api_v1 *azk_linked_neural_backend_v1(void) {
     return NULL;

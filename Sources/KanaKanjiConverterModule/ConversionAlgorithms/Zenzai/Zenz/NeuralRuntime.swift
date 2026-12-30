@@ -2,30 +2,7 @@ import Foundation
 
 typealias NeuralToken = Int32
 
-#if (Zenzai || ZenzaiCPU) && AZKZenzFramework
-import ZenzBackend
-#else
 import CZenzBackend
-#endif
-
-/// The function table and all native handles belong to this bundled framework.
-private final class NeuralLibrary: @unchecked Sendable {
-    static let shared = NeuralLibrary()
-    let api: azk_neural_api_v1?
-
-    private init() {
-        #if (Zenzai || ZenzaiCPU) && AZKZenzFramework
-        let entry = azk_neural_backend_v1()
-        #else
-        let entry = azk_linked_neural_backend_v1()
-        #endif
-        if let entry, entry.pointee.size == MemoryLayout<azk_neural_api_v1>.size {
-            self.api = entry.pointee
-        } else {
-            self.api = nil
-        }
-    }
-}
 
 final class NeuralRuntimeModel {
     private let handle: OpaquePointer
@@ -41,7 +18,9 @@ final class NeuralRuntimeModel {
     }()
 
     init(path: String) throws {
-        guard let api = NeuralLibrary.shared.api, let handle = api.load_model(path, Self.cpuOnly) else {
+        guard let api = azk_linked_neural_backend_v1()?.pointee,
+              api.size == MemoryLayout<azk_neural_api_v1>.size,
+              let handle = api.load_model(path, Self.cpuOnly) else {
             throw ZenzError.couldNotLoadModel(path: path)
         }
         self.api = api

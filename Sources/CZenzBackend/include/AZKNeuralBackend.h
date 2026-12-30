@@ -1,10 +1,6 @@
 #ifndef AZK_NEURAL_BACKEND_H
 #define AZK_NEURAL_BACKEND_H
 
-// Private implementation detail of AZKKC. Standalone use is unsupported.
-// The C API and ABI have no compatibility guarantees across releases.
-// Use the backend binary pinned by the matching AZKKC release.
-
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -40,6 +36,9 @@ typedef const azk_neural_api_v1 *(*azk_neural_entry_v1)(void);
 
 #ifdef __cplusplus
 extern "C" {
+#endif
+#if defined(__APPLE__)
+bool azk_register_neural_backend_v1(const azk_neural_api_v1 *api);
 #endif
 const azk_neural_api_v1 *azk_neural_backend_v1(void);
 const azk_neural_api_v1 *azk_linked_neural_backend_v1(void);
