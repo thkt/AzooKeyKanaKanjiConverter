@@ -2,6 +2,22 @@
 import XCTest
 
 final class InputStyleManagerTests: XCTestCase {
+    func testSwitchingBuiltInTables() {
+        let cases: [(InputTableID, String, String)] = [
+            (.defaultKanaUS, "＆", "ゃ"),
+            (.defaultRomanToKana, "ka", "か"),
+            (.defaultAZIK, "jk", "じん"),
+            (.empty, "ka", "ka"),
+            (.defaultKanaJIS, "＆", "ぉ"),
+            (.defaultKanaUS, "＆", "ゃ")
+        ]
+        for (id, keys, expected) in cases {
+            var text = ComposingText()
+            text.insertAtCursorPosition(keys, inputStyle: .mapped(id: id))
+            XCTAssertEqual(text.convertTarget, expected, "\(id)")
+        }
+    }
+
     func testCustomTableLoading() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("custom.tsv")
         try "a\tあ\nka\tか\n".write(to: url, atomically: true, encoding: .utf8)

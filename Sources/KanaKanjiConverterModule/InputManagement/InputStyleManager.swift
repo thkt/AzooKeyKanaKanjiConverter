@@ -7,20 +7,15 @@ public final class InputStyleManager {
 
     private var tables: [InputTableID: InputTable] = [:]
 
-    private init() {
-        self.tables = [
-            .empty: .empty,
-            .defaultRomanToKana: .defaultRomanToKana,
-            .defaultAZIK: .defaultAZIK,
-            .defaultKanaJIS: .defaultKanaJIS,
-            .defaultKanaUS: .defaultKanaUS
-        ]
-    }
+    private init() {}
 
     func table(for id: InputTableID) -> InputTable {
         switch id {
-        case .defaultRomanToKana, .defaultAZIK, .defaultKanaUS, .defaultKanaJIS, .empty:
-            return self.tables[id]!
+        case .defaultRomanToKana: return .defaultRomanToKana
+        case .defaultAZIK: return .defaultAZIK
+        case .defaultKanaJIS: return .defaultKanaJIS
+        case .defaultKanaUS: return .defaultKanaUS
+        case .empty: return .empty
         case .tableName(let name):
             guard let table = self.tables[id] else {
                 print("Warning: Input table \(name) not found. Register the table with `InputStyleManager.registerInputStyle` first.")
