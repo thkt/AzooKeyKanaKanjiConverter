@@ -7,6 +7,7 @@
 //
 
 import Foundation
+@testable import KanaKanjiConverterModule
 @testable import KanaKanjiConverterModuleWithDefaultDictionary
 import XCTest
 
@@ -37,6 +38,33 @@ final class ConverterTests: XCTestCase {
             typoCorrectionMode: typoMode,
             metadata: nil
         )
+    }
+
+    func testDirectSuffixPathsMatchFullSearch() {
+        let store = DicdataStore.withDefaultDictionary(preloadDictionary: true)
+        let converter = Kana2Kanji(dicdataStore: store)
+        let state = store.prepareState()
+        for width in [1, 10] {
+            for (prefix, suffix) in [("きか", "ん"), ("ほん", "やく")] {
+                var input = ComposingText()
+                sequentialInput(&input, sequence: prefix, inputStyle: .direct)
+                let previous = converter.kana2lattice_all(input, N_best: width, needTypoCorrection: false, dicdataStoreState: state)
+                let oldInput = input
+                sequentialInput(&input, sequence: suffix, inputStyle: .direct)
+                let changed = converter.kana2lattice_changed(
+                    input, N_best: width, counts: (0, suffix.count, 0, suffix.count),
+                    previousResult: (oldInput, previous.lattice), needTypoCorrection: false, dicdataStoreState: state
+                )
+                let full = converter.kana2lattice_all(input, N_best: width, needTypoCorrection: false, dicdataStoreState: state)
+                XCTAssertFalse(full.result.prevs.isEmpty)
+                XCTAssertEqual(changed.result.prevs.count, full.result.prevs.count)
+                guard changed.result.prevs.count == full.result.prevs.count else { continue }
+                for (actual, expected) in zip(changed.result.prevs, full.result.prevs) {
+                    XCTAssertEqual(actual.totalValue, expected.totalValue)
+                    XCTAssertEqual(actual.getCandidateData().data, expected.getCandidateData().data)
+                }
+            }
+        }
     }
 
     func testLimitedResults() {

@@ -80,7 +80,9 @@ extension Kana2Kanji {
                 surfaceCount: surfaceCount,
                 rawNodes: rawNodes
             )
-            // (3)
+            let canSharePredecessors = inputData.hasIdentityInputSurfaceIndexMapping
+            var targets = [Int: [LatticeNode]]()
+            var copies = [(target: LatticeNode, source: LatticeNode)]()
             for nodeArray in lattice {
                 for node in nodeArray {
                     if node.prevs.isEmpty {
@@ -92,9 +94,37 @@ extension Kana2Kanji {
                     // 変換した文字数
                     let nextIndex = indexMap.dualIndex(for: node.range.endIndex)
                     if nextIndex.surfaceIndex != surfaceCount {
-                        self.updateNextNodes(with: node, nextNodes: addedNodes[index: nextIndex], nBest: N_best)
+                        if canSharePredecessors, let index = nextIndex.inputIndex {
+                            let destinations: [LatticeNode]
+                            if let cached = targets[index] {
+                                destinations = cached
+                            } else {
+                                var first = [Int: LatticeNode]()
+                                var unique = [LatticeNode]()
+                                for next in addedNodes[index: nextIndex] {
+                                    if !next.prevs.isEmpty {
+                                        unique.append(next)
+                                    } else if !self.dicdataStore.shouldBeRemoved(data: next.data) {
+                                        if let prior = first[next.data.lcid] {
+                                            copies.append((next, prior))
+                                        } else {
+                                            first[next.data.lcid] = next
+                                            unique.append(next)
+                                        }
+                                    }
+                                }
+                                targets[index] = unique
+                                destinations = unique
+                            }
+                            self.updateNextNodes(with: node, nextNodes: destinations, nBest: N_best)
+                        } else {
+                            self.updateNextNodes(with: node, nextNodes: addedNodes[index: nextIndex], nBest: N_best)
+                        }
                     }
                 }
+            }
+            for (target, source) in copies {
+                target.prevs = source.prevs
             }
             lattice.merge(addedNodes)
             terminalNodes.merge(addedNodes)
