@@ -25,6 +25,31 @@ final class LOUDSTests: XCTestCase {
         }
     }
 
+    func testOnlyBundledShardsAreReusedAfterSuccessfulLoad() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let louds = directory.appendingPathComponent("louds")
+        try FileManager.default.createDirectory(at: louds, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let trie = try XCTUnwrap(LOUDS.load("シ", dictionaryURL: Self.resourceURL))
+        let chars = loadCharIDs()
+        let index = try XCTUnwrap(trie.searchNodeIndex(chars: "シカイ".map { chars[$0, default: .max] }))
+        let name = "シ\(index / DictionaryBuilder.entriesPerShard).loudstxt3"
+        let url = louds.appendingPathComponent(DictionaryBuilder.escapedIdentifier("シ") + String(index / DictionaryBuilder.entriesPerShard) + ".loudstxt3")
+        let bundled = DicdataStore(dictionaryURL: directory, preloadDictionary: false, immutableShards: true)
+        let custom = DicdataStore(dictionaryURL: directory)
+        func words(_ store: DicdataStore) -> [String] {
+            store.getDicdataFromLoudstxt3(identifier: "シ", indices: [index], state: store.prepareState()).map(\.word)
+        }
+        XCTAssertTrue(words(bundled).isEmpty)
+        try FileManager.default.copyItem(at: Self.resourceURL.appendingPathComponent("louds/" + name), to: url)
+        let expected = words(custom)
+        XCTAssertTrue(expected.contains("司会"))
+        XCTAssertEqual(words(bundled), expected)
+        try FileManager.default.removeItem(at: url)
+        XCTAssertTrue(words(custom).isEmpty)
+        XCTAssertEqual(words(bundled), expected)
+    }
+
     func testSearchNodeIndex() throws {
         // データリソースの場所を指定する
         print("Options: ", requestOptions())

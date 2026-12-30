@@ -11,7 +11,14 @@ public import Foundation
 import SwiftUtils
 
 public final class DicdataStore {
-    public init(dictionaryURL: URL, preloadDictionary: Bool = false) {
+    public convenience init(dictionaryURL: URL, preloadDictionary: Bool = false) {
+        self.init(dictionaryURL: dictionaryURL, preloadDictionary: preloadDictionary, immutableShards: false)
+    }
+
+    private let immutableShards: Bool
+
+    package init(dictionaryURL: URL, preloadDictionary: Bool, immutableShards: Bool) {
+        self.immutableShards = immutableShards
         self.dictionaryURL = dictionaryURL
         self.setup(preloadDictionary: preloadDictionary)
     }
@@ -489,15 +496,18 @@ public final class DicdataStore {
                 $0.metadata = .isLearned
             }
         }
+        let escaped = DictionaryBuilder.escapedIdentifier(identifier)
+        let reuse = immutableShards && identifier != "user" && identifier != "user_shortcuts" && identifier != "memory"
         for (key, value) in dict {
-            // Default dictionary shards are stored under escaped identifiers with concatenated shard suffix
-            let escaped = DictionaryBuilder.escapedIdentifier(identifier)
             let fileID = "\(escaped)\(key)"
             data.append(contentsOf: LOUDS.getDataForLoudstxt3(
                 fileID,
                 indices: value.map { $0 & DictionaryBuilder.localMask },
                 cache: self.loudstxts[fileID],
-                dictionaryURL: self.dictionaryURL
+                dictionaryURL: self.dictionaryURL,
+                onLoad: { data in
+                    if reuse { self.loudstxts[fileID] = data }
+                }
             ))
         }
         return data

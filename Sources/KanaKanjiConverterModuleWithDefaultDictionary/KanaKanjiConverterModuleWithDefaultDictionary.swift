@@ -11,7 +11,7 @@ public extension DicdataStore {
         let dictionaryDirectory = Bundle.module.resourceURL!.appendingPathComponent("Dictionary", isDirectory: true)
         #endif
 
-        return .init(dictionaryURL: dictionaryDirectory, preloadDictionary: preloadDictionary)
+        return .init(dictionaryURL: dictionaryDirectory, preloadDictionary: preloadDictionary, immutableShards: true)
     }
 }
 
